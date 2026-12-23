@@ -1,0 +1,440 @@
+{
+  "name": "Student Enrollments",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "authentication": "serviceAccount",
+        "triggerOn": "specificFolder",
+        "folderToWatch": {
+          "__rl": true,
+          "value": "13-qGcDxj_ekva6ySfgk22DG9QBeJf4T7",
+          "mode": "list",
+          "cachedResultName": "n8n-input",
+          "cachedResultUrl": "https://drive.google.com/drive/folders/13-qGcDxj_ekva6ySfgk22DG9QBeJf4T7"
+        },
+        "event": "fileCreated",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDriveTrigger",
+      "typeVersion": 1,
+      "position": [
+        -608,
+        -80
+      ],
+      "id": "50f8454e-0524-4065-9767-7957c383e213",
+      "name": "Google Drive Trigger",
+      "credentials": {
+        "googleApi": {
+          "id": "AC124cu1y9tBPZfU",
+          "name": "Google Service Account account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "xls",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        -144,
+        -80
+      ],
+      "id": "6b5d50f0-0b6b-4662-a994-8e1d3bfc123f",
+      "name": "Extract from File"
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "={{ $json.id }}",
+          "mode": "id"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        -368,
+        -80
+      ],
+      "id": "b54ef1f7-41bb-4313-bba3-c13765a42a37",
+      "name": "Download file",
+      "credentials": {
+        "googleApi": {
+          "id": "AC124cu1y9tBPZfU",
+          "name": "Google Service Account account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Clean this student enrollnebt row and returnONLY a JSON object\n\nRow data: {{ JSON.stringify($json) }}\n\nRules:\n- Name: Title Case (Manoj K)\n- Email: if invalid set INVALID\n- Phone: if less than 10 digits set MISSING\n- Course: only Python or Machine Learning or Data Science\n- Fee_Paid: yes/YES = true, no/NO = false\n- City: Title Case, empty= UNKNOWN\n- Enrolled_Date: convert to <Month> <date>, <year> (December 12, 2026)\n\nReturn ONLY raw JSON. No explanation. No markdown",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": []
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        96,
+        -80
+      ],
+      "id": "c0157f67-c94b-424b-b92d-7bcbc29e6561",
+      "name": "Basic LLM Chain"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4.1-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-4.1-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        128,
+        112
+      ],
+      "id": "aa9151b5-a7f8-48fb-af5e-491fe0ccd754",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "KCWcoIlyD4cd1wab",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map((item) => {\n  let payload = item.json.text ?? item.json.data ?? item.json;\n\n  for (let i = 0; i < 3 && typeof payload === \"string\"; i++) {\n    const trimmed = payload.trim();\n    try {\n      payload = JSON.parse(trimmed);\n    } catch {\n      payload = JSON.parse(trimmed.replace(/\\\\\"/g, '\"'));\n    }\n  }\n\n  const cleaned = {\n    Student_ID: String(payload.Student_ID ?? \"\").trim(),\n    Name: String(payload.Name ?? \"\").trim(),\n    Email:\n      !payload.Email || String(payload.Email).trim().toUpperCase() === \"INVALID\"\n        ? null\n        : String(payload.Email).trim().toLowerCase(),\n    Phone: String(payload.Phone ?? \"\").replace(/\\D/g, \"\"),\n    Course: String(payload.Course ?? \"\").trim(),\n    Fee_Paid: Boolean(payload.Fee_Paid),\n    City: String(payload.City ?? \"\").trim(),\n    Enrolled_Date: String(payload.Enrolled_Date ?? \"\").trim(),\n  };\n\n  return { json: cleaned };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        432,
+        -80
+      ],
+      "id": "307e6133-31d6-4869-b943-946cf12ecfc0",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.City }}",
+                    "rightValue": "Chennai",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "1f7bfeb2-d4df-477c-aac9-16b4becc50cd"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "9537d30a-1a74-479b-adb4-69d55817169a",
+                    "leftValue": "={{ $json.Fee_Paid }}",
+                    "rightValue": true,
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        992,
+        -80
+      ],
+      "id": "dce0bd9a-7544-4f91-9759-ef72275bb6a8",
+      "name": "Switch"
+    },
+    {
+      "parameters": {
+        "operation": "xls",
+        "options": {
+          "fileName": "Chennai_Students.xls"
+        }
+      },
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.2,
+      "position": [
+        1280,
+        -176
+      ],
+      "id": "f5dbbdca-eb8a-4a83-9d41-ec73ba64dd4e",
+      "name": "Convert to File"
+    },
+    {
+      "parameters": {
+        "operation": "xls",
+        "options": {
+          "fileName": "Fees_Paid_Students.xls"
+        }
+      },
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.2,
+      "position": [
+        1296,
+        0
+      ],
+      "id": "d8e9e597-8b6d-44e2-b52f-d8051cddc328",
+      "name": "Convert to File1"
+    },
+    {
+      "parameters": {
+        "name": "Chennai_Students.xls",
+        "driveId": {
+          "__rl": true,
+          "value": "My Drive",
+          "mode": "list",
+          "cachedResultName": "My Drive",
+          "cachedResultUrl": "https://drive.google.com/drive/my-drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "value": "1B01J18Csi4w9TXAPxgO77ySFDkcZo-j3",
+          "mode": "list",
+          "cachedResultName": "n8n-output",
+          "cachedResultUrl": "https://drive.google.com/drive/folders/1B01J18Csi4w9TXAPxgO77ySFDkcZo-j3"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1568,
+        -176
+      ],
+      "id": "b1ead3e8-75be-4f69-95c3-68a30ac2f4b8",
+      "name": "Upload file",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "oGYSYQP5DrlDuh3T",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "name": "Fees_Paid_Students",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "value": "1B01J18Csi4w9TXAPxgO77ySFDkcZo-j3",
+          "mode": "list",
+          "cachedResultName": "n8n-output",
+          "cachedResultUrl": "https://drive.google.com/drive/folders/1B01J18Csi4w9TXAPxgO77ySFDkcZo-j3"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1584,
+        0
+      ],
+      "id": "1acdd47e-9570-406a-b8e1-2995c3a850b8",
+      "name": "Upload file1",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "oGYSYQP5DrlDuh3T",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "compare": "selectedFields",
+        "fieldsToCompare": "Name, Email, Phone",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        656,
+        -80
+      ],
+      "id": "cc510a28-df32-45bb-b968-d93c967229ce",
+      "name": "Remove Duplicates"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Google Drive Trigger": {
+      "main": [
+        [
+          {
+            "node": "Download file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download file": {
+      "main": [
+        [
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Remove Duplicates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "Convert to File",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Convert to File1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Convert to File": {
+      "main": [
+        [
+          {
+            "node": "Upload file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Convert to File1": {
+      "main": [
+        [
+          {
+            "node": "Upload file1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "9a7469c9-3613-42ee-946c-ec816dadf471",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "71e75f8b33c0133a536e2311fc0944f3623643f90fb102c65e00db1e28e871b0"
+  },
+  "nodeGroups": [],
+  "id": "ua9TpcoLSMfLSHw9",
+  "tags": []
+}
